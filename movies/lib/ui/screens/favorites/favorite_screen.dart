@@ -3,15 +3,13 @@ import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:movies/data/database/models/favorite.dart';
-
 import 'package:movies/providers.dart';
 import 'package:movies/router/app_routes.dart';
-import 'package:movies/utils/utils.dart';
 import 'package:movies/ui/movie_viewmodel.dart';
-import 'package:movies/ui/theme/theme.dart';
+import 'package:movies/ui/screens/genres/sort_picker.dart';
 import 'package:movies/ui/widgets/not_ready.dart';
 import 'package:movies/ui/widgets/vert_favorite_list.dart';
-import 'package:movies/ui/screens/genres/sort_picker.dart';
+import 'package:movies/utils/utils.dart';
 
 @RoutePage(name: 'FavoriteRoute')
 class FavoriteScreen extends ConsumerStatefulWidget {
@@ -23,13 +21,13 @@ class FavoriteScreen extends ConsumerStatefulWidget {
 
 class _FavoriteScreenState extends ConsumerState<FavoriteScreen> {
   late MovieViewModel movieViewModel;
-  List<DBFavorite> currentFavorites = [];
-  final valueNotifier = ValueNotifier<List<DBFavorite>>([]);
+
   Sorting selectedSort = Sorting.aToz;
 
   @override
   Widget build(BuildContext context) {
     final movieViewModelAsync = ref.watch(movieViewModelProvider);
+
     return movieViewModelAsync.when(
       error: (e, st) => Text(e.toString()),
       loading: () => const NotReady(),
@@ -43,15 +41,19 @@ class _FavoriteScreenState extends ConsumerState<FavoriteScreen> {
   Widget buildScreen() {
     return SafeArea(
       child: StreamBuilder<List<DBFavorite>>(
-        stream: getFavoriteStream(),
+        stream: movieViewModel.streamFavorites(),
         builder: (context, snapshot) {
           if ((snapshot.connectionState != ConnectionState.active) &&
               (snapshot.connectionState != ConnectionState.done)) {
             return const NotReady();
           }
+
+          final favorites = snapshot.data ?? <DBFavorite>[];
+          final sortedFavorites = sortFavorites(favorites);
+
           return Scaffold(
             body: Container(
-              color: screenBackground,
+              color: Theme.of(context).scaffoldBackgroundColor,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -65,31 +67,40 @@ class _FavoriteScreenState extends ConsumerState<FavoriteScreen> {
                             [
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                    16, 16.0, 0.0, 24.0),
-                                child: Text('My Favorites',
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge),
+                                  16,
+                                  16.0,
+                                  0.0,
+                                  24.0,
+                                ),
+                                child: Text(
+                                  'My Favorites',
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
                               ),
                             ],
                           ),
                         ),
                         SortPicker(
-                            useSliver: true,
-                            onSortSelected: (sorting) {
+                          useSliver: true,
+                          selectedSort: selectedSort,
+                          onSortSelected: (sorting) {
+                            setState(() {
                               selectedSort = sorting;
-                              sortMovies();
-                            }),
+                            });
+                          },
+                        ),
                         VerticalFavoriteList(
-                          favorites: snapshot.requireData,
+                          favorites: sortedFavorites,
                           movieViewModel: movieViewModel,
                           onMovieTap: (movieId) {
-                            context.router
-                                .push(MovieDetailRoute(movieId: movieId));
+                            context.router.push(
+                              MovieDetailRoute(movieId: movieId),
+                            );
                           },
                           onFavoritesTap: (DBFavorite favorite) {
                             removeFavorite(favorite);
                           },
-                        )
+                        ),
                       ],
                     ),
                   ),
@@ -102,15 +113,10 @@ class _FavoriteScreenState extends ConsumerState<FavoriteScreen> {
     );
   }
 
-  Stream<List<DBFavorite>> getFavoriteStream() {
-    return movieViewModel.streamFavorites();
-  }
+  List<DBFavorite> sortFavorites(List<DBFavorite> favorites) {
+    final sortedList = [...favorites];
 
-  void sortMovies() {
-    if (currentFavorites.isEmpty) {
-      return;
-    }
-    currentFavorites = currentFavorites.sorted((a, b) {
+    return sortedList.sorted((a, b) {
       switch (selectedSort) {
         case Sorting.aToz:
           return a.title.compareTo(b.title);
@@ -122,11 +128,9 @@ class _FavoriteScreenState extends ConsumerState<FavoriteScreen> {
           return a.releaseDate.compareTo(b.releaseDate);
       }
     });
-    valueNotifier.value = currentFavorites;
   }
 
   Future removeFavorite(DBFavorite favorite) async {
     await movieViewModel.removeFavorite(favorite.id);
-    setState(() {});
   }
 }

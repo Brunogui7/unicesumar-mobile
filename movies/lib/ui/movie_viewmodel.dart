@@ -14,36 +14,48 @@ import 'package:movies/utils/utils.dart';
 class MovieViewModel {
   final MovieAPIService movieAPIService;
   final IDatabase database;
+
   MovieConfiguration? movieConfiguration;
   List<Genre>? movieGenres;
+
   List<MovieResults> trendingMovies = [];
   List<MovieResults> topRatedMovies = [];
   List<MovieResults> popularMovies = [];
   List<MovieResults> nowPlayingMovies = [];
 
-  MovieViewModel({required this.movieAPIService, required this.database});
+  MovieViewModel({
+    required this.movieAPIService,
+    required this.database,
+  });
 
   Future setup() async {
-    await Future.wait([setupConfiguration(), setupGenres()]);
+    await Future.wait([
+      setupConfiguration(),
+      setupGenres(),
+    ]);
   }
 
   Future setupConfiguration() async {
     final response = await movieAPIService.getMovieConfiguration();
+
     if (response.statusCode == 200) {
       movieConfiguration = MovieConfiguration.fromJson(response.data);
     } else {
       logError(
-          'Failed to load genres with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load configuration with error ${response.statusCode} and message ${response.statusMessage}',
+      );
     }
   }
 
   Future setupGenres() async {
     final response = await movieAPIService.getGenres();
+
     if (response.statusCode == 200) {
       movieGenres = Genres.fromJson(response.data).genres;
     } else {
       logError(
-          'Failed to load genres with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load genres with error ${response.statusCode} and message ${response.statusMessage}',
+      );
     }
   }
 
@@ -52,79 +64,101 @@ class MovieViewModel {
       logMessage('getImageUrl file: $file');
       return null;
     }
+
     return getSizedImageUrl(size, movieConfiguration!, file);
   }
 
   Future saveFavorite(MovieDetails movieDetails) async {
-    return;
+    final favorite = DBFavorite(
+      id: movieDetails.id,
+      movieId: movieDetails.id,
+      backdropPath: movieDetails.backdropPath,
+      posterPath: movieDetails.posterPath,
+      favorite: true,
+      popularity: movieDetails.popularity,
+      releaseDate: movieDetails.releaseDate,
+      title: movieDetails.title,
+      overview: movieDetails.overview,
+    );
+
+    await database.saveFavorite(favorite);
   }
 
   Future<bool> removeFavorite(int id) async {
-    return false;
+    return database.removeFavorite(id);
   }
 
   Future<List<DBFavorite>> getFavorites() async {
-    return const <DBFavorite>[];
+    return database.getFavorites();
   }
 
   Stream<List<DBFavorite>> streamFavorites() {
-    return Stream.value(const <DBFavorite>[]);
+    return database.streamFavorites();
   }
 
   Future<MovieResponse?> getTrendingMovies(int page) async {
     final response = await movieAPIService.getTrending(page);
+
     if (response.statusCode == 200) {
-      var movieResponse = MovieResponse.fromJson(response.data);
+      final movieResponse = MovieResponse.fromJson(response.data);
       trendingMovies = movieResponse.results;
       return movieResponse;
     } else {
       logError(
-          'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
 
   Future<MovieResponse?> getPopular(int page) async {
     final response = await movieAPIService.getPopular(page);
+
     if (response.statusCode == 200) {
-      var movieResponse = MovieResponse.fromJson(response.data);
+      final movieResponse = MovieResponse.fromJson(response.data);
       popularMovies = movieResponse.results;
       return movieResponse;
     } else {
       logError(
-          'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
 
   Future<MovieResponse?> getTopRated(int page) async {
     final response = await movieAPIService.getTopRated(page);
+
     if (response.statusCode == 200) {
-      var movieResponse = MovieResponse.fromJson(response.data);
+      final movieResponse = MovieResponse.fromJson(response.data);
       topRatedMovies = movieResponse.results;
       return movieResponse;
     } else {
       logError(
-          'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
 
   Future<MovieResponse?> getNowPlaying(int page) async {
     final response = await movieAPIService.getNowPlaying(page);
+
     if (response.statusCode == 200) {
-      var movieResponse = MovieResponse.fromJson(response.data);
+      final movieResponse = MovieResponse.fromJson(response.data);
       nowPlayingMovies = movieResponse.results;
       return movieResponse;
     } else {
       logError(
-          'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
 
   Future<MovieDetails?> getMovieDetails(int movieId) async {
     final response = await movieAPIService.getMovieDetails(movieId);
+
     if (response.statusCode == 200) {
       try {
         return MovieDetails.fromJson(response.data);
@@ -134,13 +168,15 @@ class MovieViewModel {
       }
     } else {
       logError(
-          'Failed to load movie details with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movie details with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
 
   Future<MovieVideos?> getMovieVideos(int movieId) async {
     final response = await movieAPIService.getMovieVideos(movieId);
+
     if (response.statusCode == 200) {
       try {
         return MovieVideos.fromJson(response.data);
@@ -150,13 +186,15 @@ class MovieViewModel {
       }
     } else {
       logError(
-          'Failed to load movie videos with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movie videos with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
 
   Future<MovieCredits?> getMovieCredits(int movieId) async {
     final response = await movieAPIService.getMovieCredits(movieId);
+
     if (response.statusCode == 200) {
       try {
         return MovieCredits.fromJson(response.data);
@@ -166,31 +204,34 @@ class MovieViewModel {
       }
     } else {
       logError(
-          'Failed to load movie credits with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movie credits with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
 
   Future<MovieResponse?> searchMoviesByGenre(String genres, int page) async {
     final response = await movieAPIService.searchMoviesByGenre(genres, page);
+
     if (response.statusCode == 200) {
-      var movieResponse = MovieResponse.fromJson(response.data);
-      return movieResponse;
+      return MovieResponse.fromJson(response.data);
     } else {
       logError(
-          'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
 
   Future<MovieResponse?> searchMovies(String searchText, int page) async {
     final response = await movieAPIService.searchMovies(searchText, page);
+
     if (response.statusCode == 200) {
-      var movieResponse = MovieResponse.fromJson(response.data);
-      return movieResponse;
+      return MovieResponse.fromJson(response.data);
     } else {
       logError(
-          'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}');
+        'Failed to load movies with error ${response.statusCode} and message ${response.statusMessage}',
+      );
       return null;
     }
   }
